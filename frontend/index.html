@@ -672,7 +672,7 @@ function renderFiles(files) {
 
   var countEl = document.getElementById("files-count");
   countEl.textContent = filtered.length + " PDF" + (filtered.length !== 1 ? "s" : "") +
-    (query ? " matching "" + query + """ : " in Drive");
+    (query ? ' matching "' + query + '"' : " in Drive");
 
   var el = document.getElementById("files-list");
   if (filtered.length === 0) {
