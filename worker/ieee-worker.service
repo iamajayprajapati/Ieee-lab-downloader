@@ -1,0 +1,35 @@
+[Unit]
+Description=IEEE Lab-to-Drive Paper Downloader Worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Change the user to the account running the lab machine
+User=labuser
+WorkingDirectory=/home/labuser/ieee-lab-downloader/worker
+
+# If you use a venv, point ExecStart to its python binary:
+ExecStart=/home/labuser/ieee-lab-downloader/worker/venv/bin/python /home/labuser/ieee-lab-downloader/worker/lab_worker.py
+
+# If using system Python instead, uncomment the line below and comment the one above:
+# ExecStart=/usr/bin/python3 /home/labuser/ieee-lab-downloader/worker/lab_worker.py
+
+Restart=always
+RestartSec=10
+
+# Playwright needs a display (even a virtual one) because headless=False is intentional.
+# Install a virtual framebuffer:  sudo apt install xvfb
+# Then change ExecStart to prefix with:  xvfb-run --auto-servernum
+# Example:
+# ExecStart=xvfb-run --auto-servernum /home/labuser/ieee-lab-downloader/worker/venv/bin/python /home/labuser/ieee-lab-downloader/worker/lab_worker.py
+
+Environment="DISPLAY=:0"
+Environment="PYTHONUNBUFFERED=1"
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ieee-lab-worker
+
+[Install]
+WantedBy=multi-user.target
