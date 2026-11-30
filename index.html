@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IEEE Lab-to-Drive Paper Downloader</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d1117;
+      --surface:     #161b22;
+      --surface2:    #21262d;
+      --border:      #30363d;
+      --accent:      #2f81f7;
+      --accent-h:    #388bfd;
+      --text:        #e6edf3;
+      --muted:       #8b949e;
+      --success:     #3fb950;
+      --warning:     #d29922;
+      --danger:      #f85149;
+      --info:        #58a6ff;
+      --pending-bg:  rgba(210, 153, 34, 0.15);
+      --dl-bg:       rgba(47, 129, 247, 0.15);
+      --done-bg:     rgba(63, 185, 80, 0.15);
+      --err-bg:      rgba(248, 81, 73, 0.15);
+      --radius:      8px;
+      --radius-sm:   5px;
+      --shadow:      0 4px 24px rgba(0,0,0,0.5);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Top Config Header ───────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand svg { width: 28px; height: 28px; }
+
+    .brand h1 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .config-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .config-row input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #cfg-url  { width: 340px; }
+    #cfg-pin  { width: 140px; }
+
+    .config-row input:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-h); }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-ghost {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    .btn-danger {
+      background: rgba(248,81,73,0.15);
+      color: var(--danger);
+      border: 1px solid rgba(248,81,73,0.4);
+    }
+    .btn-danger:hover { background: rgba(248,81,73,0.25); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .status-pill .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+    }
+
+    .pill-ok     { background: rgba(63,185,80,0.15);  color: var(--success); }
+    .pill-ok .dot { background: var(--success); }
+    .pill-warn   { background: rgba(210,153,34,0.15); color: var(--warning); }
+    .pill-warn .dot { background: var(--warning); }
+    .pill-err    { background: rgba(248,81,73,0.15);  color: var(--danger); }
+    .pill-err .dot { background: var(--danger); }
+
+    /* ── Main Split Layout ───────────────────────────────── */
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 20px 24px;
+      flex: 1;
+    }
+
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    /* ── Panel Card ──────────────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 18px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── Input Group ─────────────────────────────────────── */
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-group input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-group input:focus { border-color: var(--accent); }
+    .input-group input::placeholder { color: var(--muted); }
+
+    /* ── Search bar ──────────────────────────────────────── */
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-row input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-row input:focus { border-color: var(--accent); }
+    .search-row input::placeholder { color: var(--muted); }
+
+    /* ── Queue & File List ───────────────────────────────── */
+    .list-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    .item-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.2s;
+    }
+    .item-card:hover { border-color: var(--accent); }
+
+    .item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-title {
+      font-size: 0.84rem;
+      font-weight: 500;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .item-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ── Status Badge ────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .badge-pending     { background: var(--pending-bg); color: var(--warning); }
+    .badge-downloading { background: var(--dl-bg);      color: var(--info); }
+    .badge-done        { background: var(--done-bg);    color: var(--success); }
+    .badge-error       { background: var(--err-bg);     color: var(--danger); }
+
+    /* ── Spinner ─────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Empty State ─────────────────────────────────────── */
+    .empty {
+      text-align: center;
+      padding: 30px 10px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .empty svg {
+      width: 36px; height: 36px;
+      margin-bottom: 10px;
+      opacity: 0.3;
+    }
+
+    /* ── Toast ───────────────────────────────────────────── */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+    }
+
+    .toast {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 0.82rem;
+      max-width: 320px;
+      box-shadow: var(--shadow);
+      animation: slideIn 0.25s ease;
+    }
+
+    .toast-ok  { border-left: 3px solid var(--success); }
+    .toast-err { border-left: 3px solid var(--danger); }
+    .toast-inf { border-left: 3px solid var(--info); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(30px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── Scroll ──────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── Poll indicator ──────────────────────────────────── */
+    .poll-bar {
+      height: 2px;
+      background: var(--accent);
+      width: 0;
+      transition: width 10s linear;
+    }
+    .poll-bar.running { width: 100%; }
+
+    .size-tag {
+      display: inline-block;
+      background: rgba(88,166,255,0.1);
+      color: var(--info);
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Top Configuration Header ───────────────────────────── -->
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="#2f81f7">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="12" y1="18" x2="12" y2="12"/>
+      <line x1="9" y1="15" x2="15" y2="15"/>
+    </svg>
+    <h1>IEEE Lab-to-Drive</h1>
+  </div>
+
+  <div class="config-row">
+    <input id="cfg-url" type="url"      placeholder="Apps Script Web App URL  (https://script.google.com/macros/s/.../exec)" />
+    <input id="cfg-pin" type="password" placeholder="Secret PIN" />
+    <button class="btn btn-primary" onclick="saveConfig()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save &amp; Connect
+    </button>
+    <div id="status-pill" class="status-pill pill-warn">
+      <span class="dot"></span><span id="status-text">Not Configured</span>
+    </div>
+  </div>
+</header>
+
+<!-- ── Split Main ──────────────────────────────────────────── -->
+<main>
+
+  <!-- ── LEFT: Paste & Queue ──────────────────────────────── -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Request a Paper
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <!-- URL Input -->
+      <div>
+        <div class="list-label" style="margin-bottom:6px">IEEE Xplore URL or 10.1109/… DOI</div>
+        <div class="input-group">
+          <input id="url-input"
+                 type="text"
+                 placeholder="https://ieeexplore.ieee.org/document/XXXXXXX  or  10.1109/…" />
+          <button class="btn btn-ghost btn-sm" onclick="pasteFromClipboard()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+            Paste
+          </button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="submitRequest()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Send to Lab PC
+      </button>
+
+      <!-- Queue -->
+      <div>
+        <div class="list-label">Recent Queue (last 15)</div>
+        <div id="queue-list" class="item-list">
+          <div class="empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div>No requests yet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── RIGHT: Drive Files ───────────────────────────────── -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Google Drive Papers
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="refreshFiles()">
+        <svg id="refresh-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- Poll progress bar -->
+    <div style="height:2px; background:var(--border);">
+      <div id="poll-bar" class="poll-bar"></div>
+    </div>
+
+    <div class="panel-body">
+      <!-- Search -->
+      <div class="search-row">
+        <input id="search-input" type="search" placeholder="Filter PDFs by title…" oninput="filterFiles()" />
+      </div>
+
+      <div id="files-count" class="item-meta"></div>
+
+      <div id="files-list" class="item-list">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <div>Connect to load Drive files</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── Toast container ───────────────────────────────────────── -->
+<div id="toast-container"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+var CFG        = { url: "", pin: "" };
+var allFiles   = [];
+var pollTimer  = null;
+var POLL_MS    = 10000;
+
+// ── Init ───────────────────────────────────────────────────
+(function init() {
+  CFG.url = localStorage.getItem("ild_url") || "";
+  CFG.pin = localStorage.getItem("ild_pin") || "";
+  document.getElementById("cfg-url").value = CFG.url;
+  document.getElementById("cfg-pin").value = CFG.pin;
+  if (CFG.url && CFG.pin) {
+    setStatus("connecting");
+    fetchList();
+  }
+})();
+
+// ── Save config ────────────────────────────────────────────
+function saveConfig() {
+  CFG.url = document.getElementById("cfg-url").value.trim();
+  CFG.pin = document.getElementById("cfg-pin").value.trim();
+  localStorage.setItem("ild_url", CFG.url);
+  localStorage.setItem("ild_pin", CFG.pin);
+  if (!CFG.url || !CFG.pin) {
+    toast("Please fill in both URL and PIN.", "err");
+    setStatus("not-configured");
+    return;
+  }
+  setStatus("connecting");
+  toast("Configuration saved — connecting…", "inf");
+  fetchList();
+}
+
+// ── Status pill ────────────────────────────────────────────
+function setStatus(state) {
+  var pill = document.getElementById("status-pill");
+  var txt  = document.getElementById("status-text");
+  pill.className = "status-pill";
+  if (state === "ok")            { pill.classList.add("pill-ok");  txt.textContent = "Connected"; }
+  else if (state === "auth")     { pill.classList.add("pill-err"); txt.textContent = "Auth Error"; }
+  else if (state === "err")      { pill.classList.add("pill-err"); txt.textContent = "Error"; }
+  else if (state === "connecting"){ pill.classList.add("pill-warn"); txt.textContent = "Connecting…"; }
+  else                           { pill.classList.add("pill-warn"); txt.textContent = "Not Configured"; }
+}
+
+// ── Clipboard Paste ────────────────────────────────────────
+function pasteFromClipboard() {
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    toast("Clipboard API not available — please paste manually (Ctrl+V).", "inf");
+    document.getElementById("url-input").focus();
+    return;
+  }
+  navigator.clipboard.readText().then(function(text) {
+    document.getElementById("url-input").value = text.trim();
+    toast("Pasted from clipboard.", "ok");
+  }).catch(function() {
+    toast("Clipboard permission denied — please paste manually (Ctrl+V).", "inf");
+    document.getElementById("url-input").focus();
+  });
+}
+
+// ── Submit request ─────────────────────────────────────────
+function submitRequest() {
+  var raw = document.getElementById("url-input").value.trim();
+  if (!raw) { toast("Please enter an IEEE URL or DOI.", "err"); return; }
+  if (!CFG.url || !CFG.pin) { toast("Configure the Apps Script URL and PIN first.", "err"); return; }
+
+  apiPost({ action: "enqueue", url: raw, pin: CFG.pin })
+    .then(function(res) {
+      if (!res.ok) { toast("Error: " + (res.error || "Unknown"), "err"); return; }
+      toast("Request queued! Lab PC will pick it up shortly.", "ok");
+      document.getElementById("url-input").value = "";
+      fetchList();
+    })
+    .catch(function(e) { toast("Network error: " + e.message, "err"); });
+}
+
+// ── Retry failed job ───────────────────────────────────────
+function retryJob(id) {
+  if (!CFG.url || !CFG.pin) return;
+  apiPost({ action: "retry", data: { id: id }, pin: CFG.pin })
+    .then(function(res) {
+      if (res.ok) { toast("Job reset to pending — Lab PC will retry.", "ok"); fetchList(); }
+      else { toast("Retry failed: " + (res.error || "Unknown"), "err"); }
+    });
+}
+
+// ── Fetch list (queue + files) ─────────────────────────────
+function fetchList() {
+  if (!CFG.url || !CFG.pin) return;
+  apiGet("list")
+    .then(function(res) {
+      if (res.ok === false && res.error && res.error.indexOf("Unauthorized") !== -1) {
+        setStatus("auth");
+        toast("Authentication failed — check your PIN.", "err");
+        stopPoll();
+        return;
+      }
+      if (!res.ok) { setStatus("err"); return; }
+      setStatus("ok");
+      renderQueue(res.queue || []);
+      allFiles = res.files || [];
+      renderFiles(allFiles);
+      startPoll();
+    })
+    .catch(function() { setStatus("err"); });
+}
+
+// ── Render Queue ───────────────────────────────────────────
+function renderQueue(jobs) {
+  var el = document.getElementById("queue-list");
+  if (!jobs || jobs.length === 0) {
+    el.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><div>No requests yet</div></div>';
+    return;
+  }
+  el.innerHTML = jobs.map(function(job) {
+    var badgeClass = {
+      pending:     "badge-pending",
+      downloading: "badge-downloading",
+      done:        "badge-done",
+      error:       "badge-error"
+    }[job.status] || "badge-pending";
+
+    var labelText = job.status.toUpperCase();
+    var spinnerHtml = job.status === "downloading"
+      ? '<span class="spinner"></span>'
+      : "";
+
+    var retryBtn = job.status === "error"
+      ? '<button class="btn btn-danger btn-sm" onclick="retryJob(\'' + escHtml(job.id) + '\')">Retry</button>'
+      : "";
+
+    var displayTitle = job.title || job.url || job.id;
+    var timeAgo = relTime(job.updatedAt);
+    var noteHtml = job.note
+      ? '<div class="item-meta" style="color:var(--muted);font-size:0.72rem">' + escHtml(job.note) + '</div>'
+      : "";
+
+    return '<div class="item-card">' +
+      '<div class="item-top">' +
+        '<div class="item-title">' + escHtml(displayTitle) + '</div>' +
+        '<div class="item-actions">' +
+          spinnerHtml +
+          '<span class="badge ' + badgeClass + '">' + labelText + '</span>' +
+          retryBtn +
+        '</div>' +
+      '</div>' +
+      noteHtml +
+      '<div class="item-meta">' + timeAgo + '</div>' +
+    '</div>';
+  }).join("");
+}
+
+// ── Render Files ───────────────────────────────────────────
+function renderFiles(files) {
+  var query = document.getElementById("search-input").value.toLowerCase();
+  var filtered = files.filter(function(f) {
+    return !query || f.name.toLowerCase().indexOf(query) !== -1;
+  });
+
+  var countEl = document.getElementById("files-count");
+  countEl.textContent = filtered.length + " PDF" + (filtered.length !== 1 ? "s" : "") +
+    (query ? " matching "" + query + """ : " in Drive");
+
+  var el = document.getElementById("files-list");
+  if (filtered.length === 0) {
+    el.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><div>No PDFs found</div></div>';
+    return;
+  }
+
+  el.innerHTML = filtered.map(function(f) {
+    return '<div class="item-card">' +
+      '<div class="item-top">' +
+        '<div class="item-title">' + escHtml(f.name.replace(/\.pdf$/i, "")) + '</div>' +
+        '<div class="item-actions">' +
+          '<span class="size-tag">' + f.sizeKB + ' KB</span>' +
+          '<a class="btn btn-ghost btn-sm" href="' + escHtml(f.viewUrl) + '" target="_blank" rel="noopener">View</a>' +
+          '<a class="btn btn-primary btn-sm" href="' + escHtml(f.downloadUrl) + '" target="_blank" rel="noopener">↓</a>' +
+        '</div>' +
+      '</div>' +
+      '<div class="item-meta">' + relTime(f.updatedAt) + '</div>' +
+    '</div>';
+  }).join("");
+}
+
+function filterFiles() {
+  renderFiles(allFiles);
+}
+
+function refreshFiles() {
+  var icon = document.getElementById("refresh-icon");
+  icon.style.animation = "spin 0.7s linear infinite";
+  fetchList().finally ? fetchList().finally(function() { icon.style.animation = ""; })
+                      : fetchList();
+  setTimeout(function() { icon.style.animation = ""; }, 1200);
+}
+
+// ── Polling ────────────────────────────────────────────────
+function startPoll() {
+  if (pollTimer) return;
+  pollTimer = setInterval(function() {
+    fetchList();
+    animatePollBar();
+  }, POLL_MS);
+  animatePollBar();
+}
+
+function stopPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+function animatePollBar() {
+  var bar = document.getElementById("poll-bar");
+  bar.style.transition = "none";
+  bar.style.width = "0";
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() {
+      bar.style.transition = "width " + (POLL_MS / 1000) + "s linear";
+      bar.style.width = "100%";
+    });
+  });
+}
+
+// ── API helpers ────────────────────────────────────────────
+function apiGet(action) {
+  var sep = CFG.url.indexOf("?") !== -1 ? "&" : "?";
+  var url = CFG.url + sep + "pin=" + encodeURIComponent(CFG.pin) + "&action=" + action;
+  return fetch(url).then(function(r) { return r.json(); });
+}
+
+function apiPost(body) {
+  // Use text/plain to avoid CORS preflight on Apps Script
+  return fetch(CFG.url, {
+    method:  "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body:    JSON.stringify(body)
+  }).then(function(r) { return r.json(); });
+}
+
+// ── Toast ──────────────────────────────────────────────────
+function toast(msg, type) {
+  var c = document.getElementById("toast-container");
+  var d = document.createElement("div");
+  d.className = "toast toast-" + (type || "inf");
+  d.textContent = msg;
+  c.appendChild(d);
+  setTimeout(function() {
+    d.style.transition = "opacity 0.4s";
+    d.style.opacity = "0";
+    setTimeout(function() { d.remove(); }, 400);
+  }, 3200);
+}
+
+// ── Relative time ──────────────────────────────────────────
+function relTime(iso) {
+  if (!iso) return "";
+  var diff = Date.now() - new Date(iso).getTime();
+  if (diff < 60000)   return "just now";
+  if (diff < 3600000) return Math.floor(diff / 60000) + "m ago";
+  if (diff < 86400000)return Math.floor(diff / 3600000) + "h ago";
+  return Math.floor(diff / 86400000) + "d ago";
+}
+
+// ── Escape HTML ────────────────────────────────────────────
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+</script>
+</body>
+</html>
